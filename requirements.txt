@@ -1,0 +1,13 @@
+# Core LLM / RAG stack
+langchain
+langchain-google-vertexai
+langchain-community
+langchain-core
+langchain-text-splitters
+chromadb
+PyMuPDF
+python-dotenv
+
+# API server
+fastapi
+uvicorn[standard]
