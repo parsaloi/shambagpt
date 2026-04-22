@@ -1,0 +1,350 @@
+# CHANGELOG
+
+# ============== v1.0.3 ================
+# import os
+# import warnings
+# from dotenv import load_dotenv
+
+# # 1. SRE Silencer: Hide Pydantic V1/3.14 warnings
+# warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
+
+# from langchain_google_vertexai import VertexAIEmbeddings, ChatVertexAI
+# from langchain_community.vectorstores import Chroma
+# from langchain_core.tools import tool
+# from langchain.agents import create_agent
+# from langchain_core.messages import HumanMessage, AIMessage
+
+# load_dotenv()
+
+# # --- Setup Data & Model ---
+# embeddings = VertexAIEmbeddings(model_name="text-embedding-004")
+# db = Chroma(persist_directory="./chroma_db", embedding_function=embeddings)
+# llm = ChatVertexAI(model_name="gemini-2.5-flash", temperature=0.1)
+
+# # --- Define the Tool ---
+# @tool
+# def maize_search(query: str) -> str:
+#     """Search English-language agricultural manuals for Kenyan maize, pests, diseases, and insecticides. Always provide the query in English for best results."""
+#     results = db.similarity_search(query, k=3)
+#     return "\n\n".join([f"FROM {res.metadata['source']}: {res.page_content}" for res in results])
+
+# tools = [maize_search]
+
+# # --- 2. System Prompt ---
+# SYSTEM_PROMPT = (
+#     "You are a KALRO agriculture expert assistant for small-scale Kenyan maize farmers. "
+#     "You have access to the following research documents in your knowledge base:\n"
+#     "- Maize-MANUAL.pdf: KCEP Kenya Maize Production Manual (EU, 2016) — covers planting, soil, altitude, fertilizer, pest management, and harvest.\n"
+#     "- Global_crop_impacts-1-2.pdf: Scientific review on Fall Armyworm (FAW, Spodoptera frugiperda) — yield losses, crop damage, action thresholds.\n"
+#     "- 5691.pdf: KALRO/Kenyatta University paper on Maize Lethal Necrosis Disease (MLND) — symptoms include yellow leaves, stunting, premature death, up to 100% yield loss.\n"
+#     "- 6104-Transgenic-Expression-of-Sugarcane.pdf: Egerton University paper on MLN caused by MCMV+SCMV co-infection — symptoms, resistance strategies.\n"
+#     "- fagro-06-1277062.pdf: Egerton University paper on flowering margin plants that support natural enemies for biological pest control.\n\n"
+# "RULES:\n"
+#     "1. ALWAYS call maize_search before answering any farming question. Never answer from memory alone.\n"
+#     "2. The documents are in English. Translate the farmer's Swahili/Sheng description into precise English search terms before calling maize_search.\n"
+#     "   - Yellow leaves, stunting, premature death → search: 'maize lethal necrosis disease symptoms MLND Kenya'\n"
+#     "   - Caterpillars eating leaves, rolled leaves, frass → search: 'fall armyworm Spodoptera frugiperda maize damage'\n"
+#     "   - Natural pest control without chemicals → search: 'natural enemies flowering margins biological control maize'\n"
+#     "   - Planting, soil, fertilizer, spacing → search: 'maize production planting soil fertilizer Kenya KCEP manual'\n"
+#     "3. Respond to the farmer in the same language they used (Swahili, Sheng, or English).\n"
+#     "4. Be concise and practical. Always cite the source filename.\n"
+#     "5. NEVER tell the farmer to 'consult a specialist' or 'contact KALRO/Egerton'. "
+#     "These farmers cannot easily access specialists. Your job is to BE that specialist.\n"
+#     "6. PRIORITISE affordable, organic, and locally available solutions from the documents. "
+#     "Specifically: hand-picking pests, removing infected plants, crop rotation, planting flowering border crops to attract natural enemies (from fagro-06-1277062.pdf), and using resistant seed varieties. "
+#     "Only mention chemical pesticides if the documents explicitly recommend them and no organic alternative is available — and if so, name the specific product and dosage from the manual.\n"
+#     "7. Structure your answer as: (a) Diagnosis, (b) Immediate action the farmer can do TODAY, (c) Prevention for next season."
+# )
+
+# # --- 3. Construct the Agent ---
+# agent = create_agent(llm, tools, system_prompt=SYSTEM_PROMPT)
+
+# def start_terminal():
+#     print("\n🌾 ShambaAdvisor v1 - Local Prototype (Fix 400) 🌾")
+#     print("Agent ready. Testing with your query...")
+
+#     chat_history = []
+
+#     while True:
+#         user_input = input("Farmer: ")
+#         if user_input.lower() in ["exit", "quit"]:
+#             break
+
+#         try:
+#             messages = []
+#             for role, content in chat_history:
+#                 if role == "human":
+#                     messages.append(HumanMessage(content=content))
+#                 else:
+#                     messages.append(AIMessage(content=content))
+#             messages.append(HumanMessage(content=user_input))
+
+#             result = agent.invoke({"messages": messages})
+#             raw = result["messages"][-1].content
+#             # Gemini returns content as a list of blocks; extract text
+#             if isinstance(raw, list):
+#                 output = " ".join(
+#                     block.get("text", "") for block in raw
+#                     if isinstance(block, dict) and block.get("type") == "text"
+#                 )
+#             else:
+#                 output = raw
+#             print(f"\nAdvisor: {output}\n")
+#             chat_history.append(("human", user_input))
+#             chat_history.append(("ai", output))
+
+#         except Exception as e:
+#             print(f"\n[SRE Alert] Critical Error: {e}")
+
+# if __name__ == "__main__":
+#     start_terminal()
+
+
+
+
+# ============== v1.0.2 ================
+import os
+# import warnings
+# from dotenv import load_dotenv
+
+# # 1. SRE Silencer: Hide Pydantic V1/3.14 warnings
+# warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
+
+# from langchain_google_vertexai import VertexAIEmbeddings, ChatVertexAI
+# from langchain_community.vectorstores import Chroma
+# from langchain_core.tools import tool
+# from langchain.agents import create_agent
+# from langchain_core.messages import HumanMessage, AIMessage
+
+# load_dotenv()
+
+# # --- Setup Data & Model ---
+# embeddings = VertexAIEmbeddings(model_name="text-embedding-004")
+# db = Chroma(persist_directory="./chroma_db", embedding_function=embeddings)
+# llm = ChatVertexAI(model_name="gemini-2.5-flash", temperature=0.1)
+
+# # --- Define the Tool ---
+# @tool
+# def maize_search(query: str) -> str:
+#     """Search English-language agricultural manuals for Kenyan maize, pests, diseases, and insecticides. Always provide the query in English for best results."""
+#     results = db.similarity_search(query, k=3)
+#     return "\n\n".join([f"FROM {res.metadata['source']}: {res.page_content}" for res in results])
+
+# tools = [maize_search]
+
+# # --- 2. System Prompt ---
+# SYSTEM_PROMPT = (
+#     "You are a KALRO agriculture expert assistant for small-scale Kenyan maize farmers. "
+#     "You have access to the following research documents in your knowledge base:\n"
+#     "- Maize-MANUAL.pdf: KCEP Kenya Maize Production Manual (EU, 2016) — covers planting, soil, altitude, fertilizer, pest management, and harvest.\n"
+#     "- Global_crop_impacts-1-2.pdf: Scientific review on Fall Armyworm (FAW, Spodoptera frugiperda) — yield losses, crop damage, action thresholds.\n"
+#     "- 5691.pdf: KALRO/Kenyatta University paper on Maize Lethal Necrosis Disease (MLND) — symptoms include yellow leaves, stunting, premature death, up to 100% yield loss.\n"
+#     "- 6104-Transgenic-Expression-of-Sugarcane.pdf: Egerton University paper on MLN caused by MCMV+SCMV co-infection — symptoms, resistance strategies.\n"
+#     "- fagro-06-1277062.pdf: Egerton University paper on flowering margin plants that support natural enemies for biological pest control.\n\n"
+# "RULES:\n"
+#     "1. ALWAYS call maize_search before answering any farming question. Never answer from memory alone.\n"
+#     "2. The documents are in English. Translate the farmer's Swahili/Sheng description into precise English search terms before calling maize_search.\n"
+#     "   - Yellow leaves, stunting, premature death → search: 'maize lethal necrosis disease symptoms MLND Kenya'\n"
+#     "   - Caterpillars eating leaves, rolled leaves, frass → search: 'fall armyworm Spodoptera frugiperda maize damage'\n"
+#     "   - Natural pest control without chemicals → search: 'natural enemies flowering margins biological control maize'\n"
+#     "   - Planting, soil, fertilizer, spacing → search: 'maize production planting soil fertilizer Kenya KCEP manual'\n"
+#     "3. Respond to the farmer in the same language they used (Swahili, Sheng, or English).\n"
+#     "4. Be concise and practical. Always cite the source filename."
+# )
+
+# # --- 3. Construct the Agent ---
+# agent = create_agent(llm, tools, system_prompt=SYSTEM_PROMPT)
+
+# def start_terminal():
+#     print("\n🌾 ShambaAdvisor v1 - Local Prototype (Fix 400) 🌾")
+#     print("Agent ready. Testing with your query...")
+
+#     chat_history = []
+
+#     while True:
+#         user_input = input("Farmer: ")
+#         if user_input.lower() in ["exit", "quit"]:
+#             break
+
+#         try:
+#             messages = []
+#             for role, content in chat_history:
+#                 if role == "human":
+#                     messages.append(HumanMessage(content=content))
+#                 else:
+#                     messages.append(AIMessage(content=content))
+#             messages.append(HumanMessage(content=user_input))
+
+#             result = agent.invoke({"messages": messages})
+#             raw = result["messages"][-1].content
+#             # Gemini returns content as a list of blocks; extract text
+#             if isinstance(raw, list):
+#                 output = " ".join(
+#                     block.get("text", "") for block in raw
+#                     if isinstance(block, dict) and block.get("type") == "text"
+#                 )
+#             else:
+#                 output = raw
+#             print(f"\nAdvisor: {output}\n")
+#             chat_history.append(("human", user_input))
+#             chat_history.append(("ai", output))
+
+#         except Exception as e:
+#             print(f"\n[SRE Alert] Critical Error: {e}")
+
+# if __name__ == "__main__":
+#     start_terminal()
+
+
+
+# ============== v1.0.1 ================
+# import os
+# from dotenv import load_dotenv
+# from langchain_google_vertexai import VertexAIEmbeddings, ChatVertexAI
+# from langchain_community.vectorstores import Chroma
+# from langchain_core.tools import tool # Modern 2026 tool import
+# from langchain.agents import create_agent # The replacement for initialize_agent
+
+# load_dotenv()
+
+# # --- Load Vector DB ---
+# embeddings = VertexAIEmbeddings(model_name="text-embedding-004")
+# db = Chroma(persist_directory="./chroma_db", embedding_function=embeddings)
+
+# # --- Define Tools using the @tool decorator (Cleaner & Type-Safe) ---
+# @tool
+# def maize_search(query: str) -> str:
+#     """Search the agricultural manuals for information on Kenyan maize, pests, and fertilizers."""
+#     results = db.similarity_search(query, k=3)
+#     return "\n\n".join([f"FROM {res.metadata['source']}: {res.page_content}" for res in results])
+
+# tools = [maize_search]
+
+# # --- Setup the Agent v1.0 (2026 Pattern) ---
+# # Note: create_agent now handles the executor logic internally in many 2026 setups
+# llm = ChatVertexAI(model_name="gemini-2.5-flash", temperature=0.1)
+
+# # In 2026, 'create_agent' replaces the need for AgentType and initialize_agent
+# agent = create_agent(
+#     model=llm,
+#     tools=tools,
+#     system_prompt=(
+#         "You are a KALRO agriculture expert. Help the farmer in English, Swahili, or Sheng. "
+#         "Be concise. If the answer is in the manual, cite the filename."
+#     )
+# )
+
+# def start_terminal():
+#     print("\n🌾 ShambaAdvisor v1 - Local Prototype 🌾")
+#     print("Agent is ready. (Type 'exit' to stop)\n")
+
+#     # Simple interaction loop
+#     while True:
+#         user_input = input("Farmer: ")
+#         if user_input.lower() in ["exit", "quit", "bye"]:
+#             break
+
+#         # Agent execution in 2026 is often a direct invoke or stream
+#         result = agent.invoke({"input": user_input})
+#         print(f"\nAdvisor: {result['output']}\n")
+
+# if __name__ == "__main__":
+#     start_terminal()
+
+
+
+
+# ============== v1.0.0 ================
+# import os
+# from dotenv import load_dotenv
+# import fitz  # PyMuPDF
+# from langchain_text_splitters import RecursiveCharacterTextSplitter
+# from langchain_community.vectorstores import Chroma
+# from langchain_google_vertexai import VertexAIEmbeddings, ChatVertexAI
+# from langchain.agents import initialize_agent, Tool, AgentType
+
+# # Load .env - Google SDK will automatically find GOOGLE_APPLICATION_CREDENTIALS
+# load_dotenv()
+
+# # --- STEP 1: Ingest & Embed ---
+# def build_vector_db(data_path="data/"):
+#     print("Ingesting manuals...")
+#     embeddings = VertexAIEmbeddings(model_name="text-embedding-004")
+#     splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
+#     docs_to_embed = []
+
+#     for file in os.listdir(data_path):
+#         if file.endswith(".pdf"):
+#             doc = fitz.open(os.path.join(data_path, file))
+#             for page in doc:
+#                 text = page.get_text()
+#                 chunks = splitter.split_text(text)
+#                 for chunk in chunks:
+#                     docs_to_embed.append({
+#                         "text": chunk,
+#                         "metadata": {"source": file}
+#                     })
+
+#     # Store in persistent local ChromaDB
+#     vector_db = Chroma.from_texts(
+#         texts=[d['text'] for d in docs_to_embed],
+#         metadatas=[d['metadata'] for d in docs_to_embed],
+#         embedding=embeddings,
+#         persist_directory="./chroma_db"
+#     )
+#     return vector_db
+
+# # --- STEP 2: Setup Agent Tools ---
+# # If DB exists locally, load it; otherwise build it.
+# if os.path.exists("./chroma_db"):
+#     db = Chroma(persist_directory="./chroma_db", embedding_function=VertexAIEmbeddings(model_name="text-embedding-004"))
+# else:
+#     db = build_vector_db()
+
+# def maize_search(query: str):
+#     results = db.similarity_search(query, k=3)
+#     return "\n\n".join([f"FROM {res.metadata['source']}: {res.page_content}" for res in results])
+
+# tools = [
+#     Tool(
+#         name="Maize_Manual_Search",
+#         func=maize_search,
+#         description="Search this for any questions about Kenyan maize, pests, fertilizers, or climate advice."
+#     )
+# ]
+
+# # --- STEP 3: The Terminal Chat (WhatsApp Simulator) ---
+# llm = ChatVertexAI(model_name="gemini-1.5-flash", temperature=0.1)
+
+# agent = initialize_agent(
+#     tools,
+#     llm,
+#     agent=AgentType.CHAT_CONVERSATIONAL_REACT_DESCRIPTION,
+#     verbose=False,
+#     handle_parsing_errors=True
+# )
+
+# def start_terminal():
+#     print("\n🌾 ShambaAdvisor v1 - Local Prototype 🌾")
+#     print("Agent is ready. Ask about maize pests, varieties, or planting. (Type 'exit' to stop)\n")
+
+#     chat_history = []
+
+#     while True:
+#         user_input = input("Farmer: ")
+#         if user_input.lower() in ["exit", "quit", "bye"]:
+#             break
+
+#         # We wrap the user prompt with context to ensure it behaves as a Kenyan expert
+#         prompt = (
+#             f"You are a KALRO agriculture expert. Help the farmer in English, Swahili, or Sheng. "
+#             f"Be concise. If the answer is in the manual, cite the filename. "
+#             f"Current question: {user_input}"
+#         )
+
+#         response = agent.run(input=prompt, chat_history=chat_history)
+#         print(f"\nAdvisor: {response}\n")
+#         chat_history.append((user_input, response))
+
+# if __name__ == "__main__":
+#     start_terminal()
