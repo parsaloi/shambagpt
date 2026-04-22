@@ -1,9 +1,15 @@
 import os
+import uuid
 import warnings
+from typing import Optional
 from dotenv import load_dotenv
 
 # 1. SRE Silencer: Hide Pydantic V1/3.14 warnings
 warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 from langchain_google_vertexai import VertexAIEmbeddings, ChatVertexAI
 from langchain_community.vectorstores import Chroma
@@ -49,6 +55,95 @@ SYSTEM_PROMPT = (
 
 # --- 3. Construct the Agent ---
 agent = create_agent(llm, tools, system_prompt=SYSTEM_PROMPT)
+
+# ---------------------------------------------------------------------------
+# FastAPI app — run with: uvicorn main:app --reload
+# The terminal entry-point below is preserved for backward compatibility.
+# ---------------------------------------------------------------------------
+
+app = FastAPI(title="ShambaGPT API", version="1.0.0")
+
+# Allow all origins so the local web chat UI can call this without CORS errors.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["POST", "GET", "DELETE", "OPTIONS"],
+    allow_headers=["*"],
+)
+
+# In-memory conversation store: session_id -> [(role, content), ...]
+_sessions: dict[str, list[tuple[str, str]]] = {}
+
+
+class ChatRequest(BaseModel):
+    message: str
+    session_id: Optional[str] = None
+
+
+class ChatResponse(BaseModel):
+    reply: str
+    session_id: str
+
+
+def _invoke_agent(message: str, history: list[tuple[str, str]]) -> str:
+    """Build the message list from history, call the agent, return plain text."""
+    messages = []
+    for role, content in history:
+        if role == "human":
+            messages.append(HumanMessage(content=content))
+        else:
+            messages.append(AIMessage(content=content))
+    messages.append(HumanMessage(content=message))
+
+    result = agent.invoke({"messages": messages})
+    raw = result["messages"][-1].content
+    # Gemini may return content as a list of typed blocks; extract text.
+    if isinstance(raw, list):
+        return " ".join(
+            block.get("text", "") for block in raw
+            if isinstance(block, dict) and block.get("type") == "text"
+        )
+    return raw
+
+
+@app.get("/health", tags=["meta"])
+def health():
+    """Readiness probe."""
+    return {"status": "ok"}
+
+
+@app.post("/chat", response_model=ChatResponse, tags=["chat"])
+def chat(request: ChatRequest):
+    """
+    Send a farmer message and receive an advisor reply.
+
+    - Supply an existing ``session_id`` to continue a conversation.
+    - Omit it (or pass ``null``) to start a new session; the generated id is
+      returned in the response and should be used for follow-up messages.
+    """
+    session_id = request.session_id or str(uuid.uuid4())
+    history = _sessions.setdefault(session_id, [])
+
+    try:
+        reply = _invoke_agent(request.message, history)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    history.append(("human", request.message))
+    history.append(("ai", reply))
+
+    return ChatResponse(reply=reply, session_id=session_id)
+
+
+@app.delete("/sessions/{session_id}", status_code=204, tags=["chat"])
+def clear_session(session_id: str):
+    """Clear the conversation history for a given session."""
+    _sessions.pop(session_id, None)
+
+
+# ---------------------------------------------------------------------------
+# Terminal entry-point (unchanged)
+# ---------------------------------------------------------------------------
 
 def start_terminal():
     print("\n🌾 ShambaAdvisor v1 - Local Prototype (Fix 400) 🌾")
