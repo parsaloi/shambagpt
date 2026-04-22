@@ -1,93 +1,372 @@
-# Shambagpt
+﻿# ShambaGPT
 
+> **Hackathon Team 4.0** — AI-powered agricultural advisory chatbot for small-scale Kenyan maize farmers, delivered as a WhatsApp-style conversational interface backed by KALRO research documents.
 
+---
 
-## Getting started
+## Table of Contents
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+1. [Project Overview](#project-overview)
+2. [Architecture](#architecture)
+3. [Prerequisites](#prerequisites)
+4. [Setup & Installation](#setup--installation)
+5. [Environment Variables](#environment-variables)
+6. [Running the Backend](#running-the-backend)
+7. [API Reference](#api-reference)
+8. [Testing the API (without the frontend)](#testing-the-api-without-the-frontend)
+9. [Frontend Integration Guide](#frontend-integration-guide)
+10. [Demo Checklist (for the presentation)](#demo-checklist-for-the-presentation)
+11. [Project Structure](#project-structure)
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+---
 
-## Add your files
+## Project Overview
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+ShambaGPT answers farming questions in **English, Swahili, and Sheng** by grounding every response in a private knowledge base of KALRO research papers embedded in a local ChromaDB vector store. The agent is powered by **Gemini 2.5 Flash** via Google Cloud Vertex AI.
+
+**Knowledge base documents:**
+
+| File | Content |
+|---|---|
+| `Maize-MANUAL.pdf` | KCEP Kenya Maize Production Manual (EU, 2016) |
+| `Global_crop_impacts-1-2.pdf` | Fall Armyworm (FAW) — yield losses and action thresholds |
+| `5691.pdf` | KALRO/KU paper on Maize Lethal Necrosis Disease (MLND) |
+| `6104-Transgenic-Expression-of-Sugarcane.pdf` | Egerton University — MLN caused by MCMV+SCMV co-infection |
+| `fagro-06-1277062.pdf` | Egerton University — biological pest control via flowering margins |
+
+---
+
+## Architecture
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/parsaizme/shambagpt.git
-git branch -M main
-git push -uf origin main
+┌──────────────────────┐        HTTP/JSON        ┌───────────────────────┐
+│  Web Chat UI         │ ──── POST /chat ───────► │  FastAPI (main.py)    │
+│  (WhatsApp simulator)│ ◄─── { reply, session } ─│  port 8000            │
+└──────────────────────┘                          │                       │
+                                                  │  LangChain Agent      │
+                                                  │  ┌─────────────────┐  │
+                                                  │  │ maize_search()  │  │
+                                                  │  │ ChromaDB        │  │
+                                                  │  └─────────────────┘  │
+                                                  │  Gemini 2.5 Flash     │
+                                                  │  (Vertex AI)          │
+                                                  └───────────────────────┘
 ```
 
-## Integrate with your tools
+Session state is held **in-memory** on the server. Each browser tab / WhatsApp conversation gets its own `session_id` UUID that carries conversation history across turns.
 
-* [Set up project integrations](https://gitlab.com/parsaizme/shambagpt/-/settings/integrations)
+---
 
-## Collaborate with your team
+## Prerequisites
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+- Python 3.11+
+- A Google Cloud project with **Vertex AI API** enabled
+- Application Default Credentials configured (`gcloud auth application-default login`)
 
-## Test and Deploy
+---
 
-Use the built-in continuous integration in GitLab.
+## Setup & Installation
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+```bash
+# 1. Clone and enter the repo
+git clone https://gitlab.com/parsaizme/shambagpt.git
+cd shambagpt
 
-***
+# 2. Create and activate a virtual environment
+python -m venv .venv
 
-# Editing this README
+# Windows (PowerShell)
+.venv\Scripts\Activate.ps1
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+# macOS / Linux
+source .venv/bin/activate
 
-## Suggestions for a good README
+# 3. Install dependencies
+pip install -r requirements.txt
+```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+---
 
-## Name
-Choose a self-explaining name for your project.
+## Environment Variables
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+Create a `.env` file in the project root (never commit this file):
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+```dotenv
+# Google Cloud project that has Vertex AI enabled
+GOOGLE_CLOUD_PROJECT=your-gcp-project-id
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+# Optional: explicit region (defaults to us-central1)
+# GOOGLE_CLOUD_REGION=us-central1
+```
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+---
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+## Running the Backend
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+### API server (for the web chat UI)
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```bash
+uvicorn main:app --reload --port 8000
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+- API base URL: `http://localhost:8000`
+- Interactive docs (Swagger UI): `http://localhost:8000/docs`
+- Alternative docs (ReDoc): `http://localhost:8000/redoc`
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+### Terminal mode (original CLI, unchanged)
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+```bash
+python main.py
+```
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+---
+
+## API Reference
+
+### `GET /health`
+
+Readiness probe — confirm the server is up before running the demo.
+
+**Response `200`**
+```json
+{ "status": "ok" }
+```
+
+---
+
+### `POST /chat`
+
+Send a farmer message and receive an advisor reply.
+
+**Request body**
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `message` | string | yes | The farmer's question (any language) |
+| `session_id` | string | no | Omit on the first message; pass the returned value on all follow-ups |
+
+**Response `200`**
+
+| Field | Type | Description |
+|---|---|---|
+| `reply` | string | The advisor's response |
+| `session_id` | string | UUID — store this and send it back with every follow-up message |
+
+**Example request body**
+```json
+{
+  "message": "Mahindi yangu yana majani ya njano, nifanye nini?",
+  "session_id": "a1b2c3d4-..."
+}
+```
+
+---
+
+### `DELETE /sessions/{session_id}`
+
+Clear the conversation history for a session (e.g., when the user taps "New Chat").
+
+**Response `204 No Content`**
+
+---
+
+## Testing the API (without the frontend)
+
+### Health check
+
+**Linux / macOS (curl)**
+```bash
+curl http://localhost:8000/health
+```
+
+**Windows PowerShell**
+```powershell
+Invoke-RestMethod -Uri http://localhost:8000/health
+```
+
+---
+
+### Start a new conversation
+
+**Linux / macOS**
+```bash
+curl -s -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "What are the signs of Fall Armyworm on maize?"}' | tee /tmp/reply.json
+
+# The session_id is in the response — copy it for follow-up messages
+```
+
+**Windows PowerShell**
+```powershell
+# Tee-Object assigns $resp AND prints the response in one step
+$body = @{ message = "What are the signs of Fall Armyworm on maize?" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/chat `
+  -ContentType "application/json" -Body $body |
+  Tee-Object -Variable resp
+$sid = $resp.session_id  # save for follow-up messages
+```
+
+---
+
+### Continue the same conversation (multi-turn)
+
+**Linux / macOS**
+```bash
+SESSION_ID="<paste session_id from above>"
+
+curl -s -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
+  -d "{\"message\": \"Which insecticide is recommended?\", \"session_id\": \"$SESSION_ID\"}"
+```
+
+**Windows PowerShell**
+```powershell
+# $sid was set in the previous step
+$body = @{ message = "Which insecticide is recommended?"; session_id = $sid } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/chat `
+  -ContentType "application/json" -Body $body |
+  Tee-Object -Variable resp
+$sid = $resp.session_id
+```
+
+---
+
+### Ask in Swahili
+
+**Linux / macOS**
+```bash
+curl -s -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Ninapanda mahindi mara ngapi kwa mwaka?"}'
+```
+
+**Windows PowerShell**
+```powershell
+$body = @{ message = "Ninapanda mahindi mara ngapi kwa mwaka?" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/chat `
+  -ContentType "application/json" -Body $body |
+  Tee-Object -Variable resp
+$sid = $resp.session_id
+```
+
+---
+
+### Clear a session
+
+**Linux / macOS**
+```bash
+curl -s -X DELETE http://localhost:8000/sessions/$SESSION_ID
+```
+
+**Windows PowerShell**
+```powershell
+Invoke-RestMethod -Method Delete -Uri "http://localhost:8000/sessions/$sid"
+```
+
+---
+
+## Frontend Integration Guide
+
+> For the team member building the web chat UI.
+
+### Base URL
+
+```
+http://localhost:8000
+```
+
+Point this at the deployed URL once the backend is hosted.
+
+### Conversation flow
+
+```
+1. User sends first message
+   → POST /chat  { message }
+   ← { reply, session_id }   ← STORE session_id in component state
+
+2. User sends follow-up
+   → POST /chat  { message, session_id }
+   ← { reply, session_id }
+
+3. User clicks "New Chat"
+   → DELETE /sessions/{session_id}
+   → clear session_id from state
+```
+
+### Minimal JavaScript fetch example
+
+```js
+// Start or continue a conversation
+async function sendMessage(message, sessionId = null) {
+  const res = await fetch("http://localhost:8000/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message, session_id: sessionId }),
+  });
+  if (!res.ok) throw new Error(`API error ${res.status}`);
+  return res.json(); // { reply: string, session_id: string }
+}
+
+// Clear history when user starts a new chat
+async function clearSession(sessionId) {
+  await fetch(`http://localhost:8000/sessions/${sessionId}`, { method: "DELETE" });
+}
+```
+
+### CORS
+
+CORS is fully open (`*`) while running locally. No extra headers are needed from the frontend during development.
+
+### Error handling
+
+On a `500` response the body is:
+```json
+{ "detail": "<error message>" }
+```
+
+Show a user-friendly fallback message in the UI rather than surfacing the raw error.
+
+---
+
+## Demo Checklist (for the presentation)
+
+Use this before going live in front of the judges:
+
+- [ ] `gcloud auth application-default login` — credentials refreshed
+- [ ] `.env` file present with the correct `GOOGLE_CLOUD_PROJECT`
+- [ ] `uvicorn main:app --reload --port 8000` running and `GET /health` returns `{ "status": "ok" }`
+- [ ] Frontend dev server running and pointed at `http://localhost:8000`
+- [ ] Test one English question end-to-end through the UI
+- [ ] Test one Swahili question end-to-end through the UI
+- [ ] Browser console shows no CORS or network errors
+
+**Suggested demo script:**
+
+1. Open the web chat UI — show the WhatsApp-style interface
+2. Ask: *"What are the early signs of Maize Lethal Necrosis Disease?"*
+3. Follow up: *"How do I prevent it spreading to the rest of my farm?"*
+4. Switch to Swahili: *"Ninatumia mbolea gani kwa mahindi yangu?"*
+5. Briefly show `http://localhost:8000/docs` to highlight the clean API surface
+
+---
+
+## Project Structure
+
+```
+shambagpt/
+├── main.py            # FastAPI app + LangChain agent (primary entry point)
+├── chat.py            # Earlier terminal prototype (reference)
+├── retriever.py       # RAG retriever helpers
+├── extract_text.py    # PDF ingestion & ChromaDB population script
+├── requirements.txt   # Python dependencies
+├── .env               # GCP credentials (DO NOT COMMIT)
+├── chroma_db/         # Persisted vector store
+└── data/              # Source PDF manuals
+```
+
+---
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+See [LICENSE](LICENSE).
