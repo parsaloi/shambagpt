@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShambaGPT — Architecture</title>
+  <script src="https://unpkg.com/roughjs@4.6.6/bundled/rough.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; }
+    body {
+      background: #f0ebe0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    #canvas {
+      background: #fefdf8;
+      border-radius: 6px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.18);
+      max-width: 100%;
+    }
+  </style>
+</head>
+<body>
+<svg id="canvas" width="1200" height="720" xmlns="http://www.w3.org/2000/svg"></svg>
+<script>
+const S = document.getElementById('canvas');
+const rc = rough.svg(S);
+
+// ── helpers ──────────────────────────────────────────────────────────
+function ns(tag) { return document.createElementNS('http://www.w3.org/2000/svg', tag); }
+function add(el) { S.appendChild(el); return el; }
+
+function t(x, y, str, { size=14, bold=false, color='#1a1a1a', anchor='middle', italic=false } = {}) {
+  const el = add(ns('text'));
+  el.setAttribute('x', x); el.setAttribute('y', y);
+  el.setAttribute('font-family', "'Caveat', cursive");
+  el.setAttribute('font-size', size);
+  el.setAttribute('font-weight', bold ? '700' : '400');
+  el.setAttribute('font-style', italic ? 'italic' : 'normal');
+  el.setAttribute('fill', color);
+  el.setAttribute('text-anchor', anchor);
+  el.textContent = str;
+  return el;
+}
+
+function box(x, y, w, h, fill, stroke, roughness=1.8, seed=0) {
+  add(rc.rectangle(x, y, w, h, {
+    fill, fillStyle: 'solid', stroke,
+    strokeWidth: 2.2, roughness,
+    seed: seed || ((x + y * 3) % 97 + 1)
+  }));
+}
+
+// Arrow marker defs
+const defs = add(ns('defs'));
+defs.innerHTML = `
+  <marker id="ah"  markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#444"/></marker>
+  <marker id="ahG" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#2e7d32"/></marker>
+  <marker id="ahB" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#1565c0"/></marker>
+  <marker id="ahO" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#e65100"/></marker>
+  <marker id="ahP" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#6a1b9a"/></marker>
+  <marker id="ahI" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#283593"/></marker>
+`;
+
+function arrow(x1,y1,x2,y2, stroke='#444', mid='ah', dash=false) {
+  const l = add(ns('line'));
+  l.setAttribute('x1',x1); l.setAttribute('y1',y1);
+  l.setAttribute('x2',x2); l.setAttribute('y2',y2);
+  l.setAttribute('stroke', stroke); l.setAttribute('stroke-width','2.5');
+  l.setAttribute('marker-end', `url(#${mid})`);
+  if (dash) l.setAttribute('stroke-dasharray','7,4');
+}
+function parrow(d, stroke='#444', mid='ah', dash=false) {
+  const p = add(ns('path'));
+  p.setAttribute('d', d); p.setAttribute('stroke', stroke);
+  p.setAttribute('stroke-width','2.5'); p.setAttribute('fill','none');
+  p.setAttribute('marker-end', `url(#${mid})`);
+  if (dash) p.setAttribute('stroke-dasharray','7,4');
+}
+
+// ── CANVAS BG ────────────────────────────────────────────────────────
+const bg = add(ns('rect'));
+bg.setAttribute('width','1200'); bg.setAttribute('height','720'); bg.setAttribute('fill','#fefdf8');
+
+// ── TITLE BAND ───────────────────────────────────────────────────────
+const tb = add(ns('rect'));
+tb.setAttribute('x','0'); tb.setAttribute('y','0');
+tb.setAttribute('width','1200'); tb.setAttribute('height','56');
+tb.setAttribute('fill','#1b5e20');
+t(600, 36, 'ShambaGPT — High-Level Architecture', {size:26, bold:true, color:'#ffffff'});
+
+// ── LANE BACKGROUNDS ─────────────────────────────────────────────────
+// Left: production path  (x 8–494, y 58–388)
+box(8,   58, 486, 330, '#e8f5e9', '#81c784', 2.4);
+// Right: demo path       (x 498–1192, y 58–388)
+box(498, 58, 694, 330, '#e3f2fd', '#64b5f6', 2.4);
+
+t(251, 84, '🎯  Production Vision  (Target WhatsApp Bot)', {size:16, bold:true, color:'#2e7d32'});
+t(845, 84, "🚀  Today's Demo", {size:16, bold:true, color:'#1565c0'});
+
+// ── LEFT: FARMER → WHATSAPP → BRIDGE ────────────────────────────────
+
+// Farmer
+box(70, 96, 255, 70, '#c8e6c9', '#388e3c');
+t(198, 128, '👨‍🌾  Kenyan Farmer', {size:16, bold:true, color:'#1b5e20'});
+t(198, 151, 'sends a WhatsApp message', {size:12, color:'#388e3c'});
+
+arrow(198,167, 198,196, '#2e7d32','ahG');
+
+// WhatsApp Business
+box(70, 198, 255, 70, '#a5d6a7', '#2e7d32');
+t(198, 229, '📱  WhatsApp', {size:17, bold:true, color:'#1b5e20'});
+t(198, 252, 'Business API', {size:13, color:'#2e7d32'});
+
+arrow(198,269, 198,298, '#2e7d32','ahG');
+t(228, 288, 'webhook', {size:12, color:'#555', anchor:'start'});
+
+// Bridge
+box(70, 300, 255, 72, '#fff3e0', '#ef6c00');
+t(198, 332, '🌉  WhatsApp Bridge', {size:15, bold:true, color:'#e65100'});
+t(198, 355, 'Twilio / Meta Cloud API', {size:12, color:'#bf360c'});
+
+// Bridge → API
+arrow(198,373, 198,402, '#ef6c00','ahO');
+
+// ── RIGHT: WEB CHAT UI ───────────────────────────────────────────────
+
+box(685, 108, 320, 75, '#bbdefb', '#1565c0');
+t(845, 141, '💬  Web Chat UI', {size:17, bold:true, color:'#0d47a1'});
+t(845, 165, '(simulates WhatsApp UX)', {size:12, color:'#1565c0'});
+
+// Web Chat → API  (long vertical arrow — demo path)
+arrow(845,184, 845,402, '#1565c0','ahB');
+t(882, 265, 'POST /chat', {size:13, bold:true, color:'#1565c0', anchor:'start'});
+t(882, 283, '{ message, session_id }', {size:11, color:'#5c85d6', anchor:'start'});
+t(882, 380, '← { reply, session_id }', {size:11, color:'#5c85d6', anchor:'start', italic:true});
+
+// ── API BOX (spans full width) ───────────────────────────────────────
+box(12, 404, 1176, 195, '#fff8e1', '#f9a825', 1.3);
+t(600, 428, '⚡  ShambaGPT FastAPI  ·  :8000', {size:20, bold:true, color:'#e65100'});
+
+// Agent inner
+box(38, 438, 1124, 145, '#ffe082', '#f57f17', 1.1);
+t(600, 462, '🤖  LangChain Agent  (create_agent — iterative tool-calling loop)', {size:16, bold:true, color:'#bf360c'});
+
+// Tool inner (inside agent)
+box(68, 472, 640, 56, '#ffcc80', '#ef6c00', 1.0);
+t(388, 498, '🔍  maize_search(query)  →  db.similarity_search(k=3)', {size:14, bold:true, color:'#bf360c'});
+t(388, 517, 'translates Swahili → English query before searching', {size:11, color:'#8d4e00'});
+
+// Response label (right side of agent)
+t(1040, 490, '← response text', {size:12, color:'#bf360c', italic:true});
+t(1040, 508, '(same language as', {size:11, color:'#8d4e00', italic:true});
+t(1040, 523, 'farmer\'s input)', {size:11, color:'#8d4e00', italic:true});
+
+// ── ARROWS: internals → external components ──────────────────────────
+// maize_search bottom-left → ChromaDB top
+parrow('M 300,529 C 295,560 265,582 240,613', '#6a1b9a','ahP');
+t(243, 572, 'embed query', {size:11, color:'#6a1b9a', anchor:'start'});
+t(243, 586, '+ nearest-neighbour search', {size:11, color:'#6a1b9a', anchor:'start'});
+
+// Agent → Gemini (bottom-right of agent box)
+parrow('M 980,583 C 985,595 990,600 1000,613', '#1a237e','ahI');
+t(1040, 600, 'LLM call', {size:11, color:'#1a237e', anchor:'start'});
+
+// ── CHROMADB ─────────────────────────────────────────────────────────
+box(48, 615, 375, 96, '#f3e5f5', '#7b1fa2', 1.9);
+t(235, 644, '🗄️  ChromaDB', {size:17, bold:true, color:'#4a148c'});
+t(235, 666, 'KALRO research PDFs  ·  260 chunks', {size:13, color:'#6a1b9a'});
+t(235, 684, 'Embedding: text-embedding-004  (Vertex AI)', {size:11, color:'#9c27b0'});
+
+// ── GEMINI ────────────────────────────────────────────────────────────
+box(777, 615, 415, 96, '#e8eaf6', '#3f51b5', 1.9);
+t(984, 644, '✨  Gemini 2.5 Flash', {size:17, bold:true, color:'#1a237e'});
+t(984, 666, 'Google Cloud Vertex AI  ☁', {size:13, color:'#283593'});
+t(984, 684, 'Swahili  ·  English  ·  Sheng  ·  temp=0.1', {size:11, color:'#3949ab'});
+
+// ── ALT BACKEND NOTE ─────────────────────────────────────────────────
+box(470, 615, 270, 96, '#fafafa', '#bdbdbd', 1.5);
+t(605, 638, '🔄  Alt Backend', {size:13, bold:true, color:'#424242'});
+t(605, 658, 'Ollama (fully local)', {size:12, color:'#616161'});
+t(605, 675, 'bge-m3  +  llama3.1:8b', {size:11, color:'#757575'});
+t(605, 692, ':8001  (no internet required)', {size:11, color:'#9e9e9e', italic:true});
+
+// ── FOOTER ───────────────────────────────────────────────────────────
+t(600, 714, '📌  Demo uses Web Chat UI to simulate the WhatsApp UX  ·  Same FastAPI backend will connect to real WhatsApp via the Bridge in production', {size:11, color:'#6d4c41'});
+
+</script>
+</body>
+</html>
