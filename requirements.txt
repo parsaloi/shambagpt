@@ -1,9 +1,11 @@
 # Core LLM / RAG stack
 langchain
 langchain-google-vertexai
+langchain-google-genai
 langchain-community
 langchain-core
 langchain-text-splitters
+langchain-ollama
 chromadb
 PyMuPDF
 python-dotenv

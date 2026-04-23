@@ -9,7 +9,7 @@ warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from langchain_google_vertexai import VertexAIEmbeddings, ChatVertexAI
 from langchain_community.vectorstores import Chroma
@@ -76,7 +76,7 @@ _sessions: dict[str, list[tuple[str, str]]] = {}
 
 
 class ChatRequest(BaseModel):
-    message: str
+    message: str = Field(..., min_length=1)
     session_id: Optional[str] = None
 
 
@@ -152,10 +152,12 @@ def start_terminal():
     chat_history = []
     
     while True:
-        user_input = input("Farmer: ")
+        user_input = input("Farmer: ").strip()
+        if not user_input:
+            continue
         if user_input.lower() in ["exit", "quit"]:
             break
-            
+
         try:
             messages = []
             for role, content in chat_history:
